@@ -31,7 +31,10 @@ class CacheContract(unittest.TestCase):
             self.assertEqual(before, fp.fingerprint(tree, config))
             with (tree / "scripts/build-kernel.sh").open("a") as file:
                 file.write("\n# kernel compile change\n")
-            self.assertNotEqual(before, fp.fingerprint(tree, config))
+            after_script = fp.fingerprint(tree, config)
+            self.assertNotEqual(before, after_script)
+            (tree / "kernel/patches/9999-test.patch").write_text("# kernel patch change\n")
+            self.assertNotEqual(after_script, fp.fingerprint(tree, config))
 
     def test_signing_certificate_id_is_stable_and_rotates(self):
         with tempfile.TemporaryDirectory() as temp:

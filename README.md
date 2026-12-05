@@ -1,12 +1,16 @@
 # Talos DGX kernel
 
 Talos **v1.14.7** for NVIDIA DGX Spark (arm64), release **v1.14.7-dgx1022.12**.
-Linux is Talos v1.14.7's own kernel, unmodified: kernel.org **6.18.65** with the
-siderolabs/pkgs `release-1.14` patches at `a1a4897` (PKGS `v1.14.0-66-ga1a4897`).
-`kernel/patches/` is empty. Only the kernel config differs from stock Talos (see
-[Kernel config policy](#kernel-config-policy)). NVIDIA stays **580.178.04** and
-GPUDirect Storage stays **2.29.4**. The toolchain, security config, BTF, and
-signing checks remain enabled.
+Linux is Talos v1.14.7's own kernel: kernel.org **6.18.65** with the
+siderolabs/pkgs `release-1.14` patches at `a1a4897` (PKGS `v1.14.0-66-ga1a4897`),
+plus one mainline backport in `kernel/patches/`
+(`0001-cpufreq-CPPC-Set-CPPC-Enable-register-in-cpu_init.patch`, upstream commit
+`7cca01c39cc8`, which writes the ACPI CPPC Enable register that NVIDIA GB10
+firmware requires before honoring frequency requests; drop once the backport
+lands in the pinned Linux kernel). Otherwise only the kernel config differs from
+stock Talos (see [Kernel config policy](#kernel-config-policy)). NVIDIA stays
+**580.178.04** and GPUDirect Storage stays **2.29.4**. The toolchain, security
+config, BTF, and signing checks remain enabled.
 
 `.12` rebases `.11` on Talos v1.14.7: Linux 6.18.58 → 6.18.65, and Talos's kernel
 patches and config move from pkgs `f4bda77` to `a1a4897` (two virtio UDP-tunnel GSO
