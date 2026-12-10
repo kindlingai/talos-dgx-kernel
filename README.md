@@ -1,18 +1,24 @@
 # Talos DGX kernel
 
-Talos **v1.14.7** for NVIDIA DGX Spark (arm64), release **v1.14.7-dgx1022.12**.
-Linux is Talos v1.14.7's own kernel, unmodified: kernel.org **6.18.65** with the
-siderolabs/pkgs `release-1.14` patches at `a1a4897` (PKGS `v1.14.0-66-ga1a4897`).
+Talos **v1.14.8** for NVIDIA DGX Spark (arm64), release **v1.14.8-dgx1022.13**.
+Linux is Talos v1.14.8's own kernel, unmodified: kernel.org **6.18.67** with the
+siderolabs/pkgs `release-1.14` patches at `192ef25` (PKGS `v1.14.0-70-g192ef25`).
 `kernel/patches/` is empty. Only the kernel config differs from stock Talos (see
 [Kernel config policy](#kernel-config-policy)). NVIDIA stays **580.178.04** and
 GPUDirect Storage stays **2.29.4**. The toolchain, security config, BTF, and
 signing checks remain enabled.
 
-`.12` rebases `.11` on Talos v1.14.7: Linux 6.18.58 → 6.18.65, and Talos's kernel
-patches and config move from pkgs `f4bda77` to `a1a4897` (two virtio UDP-tunnel GSO
+`.13` rebases `.12` on Talos v1.14.8: Linux 6.18.65 → 6.18.67, and Talos's kernel
+patches and config move from pkgs `a1a4897` to `192ef25` (six backported libceph and
+virtio GSO patches dropped as upstreamed into 6.18.67; `ACPI_FFH`,
+`ARM64_ERRATUM_2738461`, and `ARM64_WORKAROUND_BROKEN_AMU_CORECNT` enabled). NVIDIA,
+GDS, the toolkit pin, and the extension sources are unchanged; Talos v1.14.8's own
+NVIDIA extensions stay at 580.196.07.
+
+`.12` rebased `.11` on Talos v1.14.7: Linux 6.18.58 → 6.18.65, and Talos's kernel
+patches and config moved from pkgs `f4bda77` to `a1a4897` (two virtio UDP-tunnel GSO
 fixes; `MEMORY_FAILURE`, `I40E_DCB`, `ionic`/`ionic_rdma`, FF-A TPM CRB, and
-`ARM_SMMU_V3_SVA` enabled). NVIDIA, GDS, the toolkit pin, and the extension sources
-are unchanged; Talos v1.14.7's own NVIDIA extensions moved to 580.196.07.
+`ARM_SMMU_V3_SVA` enabled).
 
 `.11` replaced the Ubuntu `linux-nvidia-6.17` 6.17.0-1022.22 base used through
 `.10`. Ubuntu ended that branch in August 2026, so it no longer receives security
@@ -25,9 +31,9 @@ The `dgx1022` series name is kept for continuity; it no longer refers to the Ubu
 
 | Variant | CPU pages | Kernel release | NVIDIA source |
 | --- | --- | --- | --- |
-| `proprietary-4k` | 4 KiB | `6.18.65-talos-dgx1022.12-4k` | archive `kernel/` |
-| `open-4k` | 4 KiB | `6.18.65-talos-dgx1022.12-4k` | archive `kernel-open/` |
-| `open-64k` | 64 KiB | `6.18.65-talos-dgx1022.12-64k` | archive `kernel-open/` |
+| `proprietary-4k` | 4 KiB | `6.18.67-talos-dgx1022.13-4k` | archive `kernel/` |
+| `open-4k` | 4 KiB | `6.18.67-talos-dgx1022.13-4k` | archive `kernel-open/` |
+| `open-64k` | 64 KiB | `6.18.67-talos-dgx1022.13-64k` | archive `kernel-open/` |
 
 The two 4 KiB installers share the **same built kernel**, Talos installer base,
 and imager. Only their NVIDIA/GDS extension differs. The 64 KiB kernel is built
@@ -75,11 +81,11 @@ Runtime behavior of newly built variants still needs separate boot/CUDA validati
 
 ## Kernel config policy
 
-Both configs are Talos v1.14.7's `kernel/build/config-arm64` (siderolabs/pkgs
-`a1a4897`, SHA-256 `c6d3a39cd42d2523ea2a60bf12d20605c0ba177cafe8781c11dfb5a393e11d82`)
+Both configs are Talos v1.14.8's `kernel/build/config-arm64` (siderolabs/pkgs
+`192ef25`, SHA-256 `df9248d63634eecb525f3b293db3ba2f521b2429114565960f5a742e6e19539b`)
 plus this fragment, then `make olddefconfig` with the pinned toolchain:
 
-- `CONFIG_LOCALVERSION="-talos-dgx1022.12-<page>"`, `CONFIG_LOCALVERSION_AUTO` unset.
+- `CONFIG_LOCALVERSION="-talos-dgx1022.13-<page>"`, `CONFIG_LOCALVERSION_AUTO` unset.
 - `CONFIG_MODULE_SIG_KEY="/run/secrets/module_signing_key"`.
 - 64 KiB only: `CONFIG_ARM64_64K_PAGES=y` and its Kconfig consequences (3-level
   page tables, `ARCH_FORCE_MAX_ORDER=13`, smaller mmap randomization, no
@@ -178,7 +184,7 @@ successful cache-commit log in real CI.
 ### Talos source adaptation
 
 Each page size gets a separate checkout of pinned Talos commit
-`55021d7c274f6bc207bf18efa2a684a31a35cd9f` (v1.14.7) under `.work/talos-<page>`.
+`e3d06c54ff647f9d532478881b710e6d02f25853` (v1.14.8) under `.work/talos-<page>`.
 No source patch is applied: Talos's own module list matches Talos's own config.
 `scripts/prepare-talos.py` sets the exact page-qualified `DefaultKernelVersion`.
 It retains `vmxnet3` for 4 KiB and removes it for 64 KiB, matching the actual
@@ -219,10 +225,10 @@ Local OCI layouts are kept separately:
 `uname -v` begins with the kernel input fingerprint. The hash covers the selected
 config, kernel patches, marked Linux Dockerfile stages/frontend pin, and kernel
 scripts. It excludes module and installer packaging. Kernel releases explicitly
-end in `-4k` or `-64k`; the release tag is explicitly `v1.14.7-dgx1022.12`, never
+end in `-4k` or `-64k`; the release tag is explicitly `v1.14.8-dgx1022.13`, never
 derived from the final kernel-release component.
 
-`SOURCE_DATE_EPOCH` is the Talos v1.14.7 commit time (`1795517430`). The v1.14.7
+`SOURCE_DATE_EPOCH` is the Talos v1.14.8 commit time (`1796810902`). The v1.14.8
 imager applies it to installer image creation time and rebuilt extension archive
 mtimes; byte-identical installers and ISOs across runs are not yet verified.
 `SHA256SUMS` identifies one run's exact files; compare `OCI-DIGESTS` between runs
@@ -235,7 +241,7 @@ for reproducibility. Existing releases are not replaced by newly timed tarballs.
   `make finalize`. A failed page size can be re-run alone.
 - Manual **branch** dispatch of `build.yaml` builds all choices and uploads the
   nine release assets. It does **not** publish.
-- Pushing the explicit `v1.14.7-dgx1022.12` tag starts the same build, creates a GitHub
+- Pushing the explicit `v1.14.8-dgx1022.13` tag starts the same build, creates a GitHub
   release if absent, and calls `publish.yaml` once. The tag need not be on `main`.
 - If the release already exists, CI compares its `OCI-DIGESTS` and uses the
   existing release artifacts. It does not overwrite them.
@@ -251,12 +257,12 @@ for reproducibility. Existing releases are not replaced by newly timed tarballs.
 The image tags are:
 
 ```text
-ghcr.io/kindlingai/talos-dgx-kernel/installer:v1.14.7-dgx1022.12-proprietary-4k
-ghcr.io/kindlingai/talos-dgx-kernel/installer:v1.14.7-dgx1022.12-open-4k
-ghcr.io/kindlingai/talos-dgx-kernel/installer:v1.14.7-dgx1022.12-open-64k
+ghcr.io/kindlingai/talos-dgx-kernel/installer:v1.14.8-dgx1022.13-proprietary-4k
+ghcr.io/kindlingai/talos-dgx-kernel/installer:v1.14.8-dgx1022.13-open-4k
+ghcr.io/kindlingai/talos-dgx-kernel/installer:v1.14.8-dgx1022.13-open-64k
 ```
 
-There is **no unsuffixed alias**. Existing `.5` through `.11` tags are outside this branch's
+There is **no unsuffixed alias**. Existing `.5` through `.12` tags are outside this branch's
 publication scope. `make release` requires an existing Git tag and refuses to
 replace a release. `make push IMAGE=<registry/repository>` applies the same
 three suffixes and no-overwrite checks. It requires registry authentication.
@@ -270,7 +276,7 @@ Choose the matching ISO or installer tag, then pin the published image digest in
 ```yaml
 machine:
   install:
-    image: ghcr.io/kindlingai/talos-dgx-kernel/installer:v1.14.7-dgx1022.12-open-64k@sha256:<published-digest>
+    image: ghcr.io/kindlingai/talos-dgx-kernel/installer:v1.14.8-dgx1022.13-open-64k@sha256:<published-digest>
 ```
 
 When packages are private, configure `machine.registries.config` credentials.

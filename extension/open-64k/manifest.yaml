@@ -1,10 +1,10 @@
 version: v1alpha1
 metadata:
   name: nvidia-open-gpu-kernel-modules-lts
-  version: "580.178.04-v1.14.7-dgx1022.12-open-64k"
+  version: "580.178.04-v1.14.8-dgx1022.13-open-64k"
   author: talos-dgx-kernel
   description: |
-    NVIDIA 580.178.04 open GPU kernel modules and GPUDirect Storage 2.29.4 for Linux 6.18.65-talos-dgx1022.12-64k.
+    NVIDIA 580.178.04 open GPU kernel modules and GPUDirect Storage 2.29.4 for Linux 6.18.67-talos-dgx1022.13-64k.
   compatibility:
     talos:
       version: ">= v1.5.0"
