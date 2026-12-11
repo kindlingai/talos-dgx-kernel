@@ -35,19 +35,24 @@ the two ids, so both ends work out the same subnet, and the lower id takes the e
 
 ## Turning it on
 
-Add an `ExtensionServiceConfig` named `sparkos-fabric` to the node's machine config. Talos requires
-at least one entry, so set any of the overrides below, even to its default:
+Without a `sparkos-fabric` `ExtensionServiceConfig` (or with `FABRIC_ENABLE=0`), the service logs
+that it is disabled and exits 0 (`Finished`), so unconfigured nodes finish booting normally without
+touching any ConnectX interface.
+
+To turn it on, add an `ExtensionServiceConfig` named `sparkos-fabric` to the node's machine config
+with `FABRIC_ENABLE=1` (or any of the overrides below):
 
 ```yaml
 apiVersion: v1alpha1
 kind: ExtensionServiceConfig
 name: sparkos-fabric
 environment:
-  - FABRIC_MTU=9000
+  - FABRIC_ENABLE=1
 ```
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `FABRIC_ENABLE` | unset | `1` to run with defaults, `0` to disable even if other variables are set |
 | `FABRIC_ID` | LAN port MAC | the id, in hex, such as `9722` |
 | `FABRIC_HOST` | the id | host number on the switch subnets instead of the id |
 | `FABRIC_SUBNETS` | `10.100.0.0/16 10.101.0.0/16` | switch subnets, root 1 then root 2 |
@@ -55,7 +60,10 @@ environment:
 | `FABRIC_SWITCH` | any bridge | the switch's LLDP system name |
 | `FABRIC_MTU` | `9000` | MTU for every ConnectX netdev |
 
-An invalid value stops the service with a log line naming it.
+Setting any `FABRIC_*` override without `FABRIC_ENABLE` also enables the service, keeping existing
+configs (such as `FABRIC_MTU=9000`) working. Turning it off leaves any fabric addresses and MTU
+already set in place until reboot. An invalid value makes the service exit with a log line naming
+it; Talos retries every 5 seconds.
 
 Talos brings up and runs DHCP on every physical link its machine config does not mention. Keep it
 off the ConnectX ports, as kindling-spark-os keeps NetworkManager off them, by listing them without

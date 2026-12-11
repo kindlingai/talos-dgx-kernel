@@ -5,6 +5,10 @@ name: sparkos-fabric
 container:
   entrypoint: /sparkos-fabric
 depends:
-  # On only on nodes whose machine config has an ExtensionServiceConfig named sparkos-fabric.
-  - configuration: true
-restart: always
+  # Wait for apid rather than configuration: true. Talos's StartAllServices waits for every
+  # loaded extension service to reach Running or Finished under BootTimeout (70 min), so
+  # configuration: true causes nodes without a sparkos-fabric ExtensionServiceConfig to reboot
+  # at boot + 70 min. Waiting on apid ensures the machine config has been loaded before
+  # sparkos-fabric checks its environment, while letting unconfigured nodes exit 0 (Finished).
+  - service: apid
+restart: untilSuccess
