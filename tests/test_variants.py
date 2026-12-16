@@ -168,6 +168,13 @@ class VariantContract(unittest.TestCase):
                 self.assertNotIn("@PAGE@", text)
                 self.assertNotIn("imageRef: ghcr.io", text)
 
+    def test_fabric_service_does_not_block_unconfigured_boot(self):
+        lines = [line.split("#", 1)[0].strip() for line in (ROOT / "fabric/sparkos-fabric.yaml").read_text().splitlines()]
+        service = "\n".join(line for line in lines if line)
+        self.assertNotIn("configuration: true", service)
+        self.assertIn("- service: apid", service)
+        self.assertIn("restart: untilSuccess", service)
+
     def test_talos_page_specific_constant_and_vmxnet3(self):
         self.assertFalse((ROOT / "talos/source.patch").exists())
         for page in ("4k", "64k"):

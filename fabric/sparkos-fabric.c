@@ -22,6 +22,7 @@
 // are left alone.
 //
 // The environment (the sparkos-fabric ExtensionServiceConfig) overrides:
+//   FABRIC_ENABLE=1                     1 to run with defaults, 0 to disable
 //   FABRIC_ID=9722                      the id, in hex
 //   FABRIC_HOST=36                      host number on the switch subnets instead of the id
 //   FABRIC_SUBNETS=A/16 B/16            switch subnets, root 1 then root 2
@@ -262,6 +263,26 @@ static int parse_nets(const char *key, const char *fallback, int max_prefix, str
 bad:
     logf_("%s=%s is not two networks, root 1 then root 2, of at most /%d", key, value ? value : fallback, max_prefix);
     return -1;
+}
+
+static int enabled(void)
+{
+    const char *v = getenv("FABRIC_ENABLE");
+    if (v) {
+        if (!strcmp(v, "1"))
+            return 1;
+        if (!strcmp(v, "0")) {
+            logf_("disabled (FABRIC_ENABLE=0)");
+            return 0;
+        }
+        logf_("FABRIC_ENABLE=%s is not 0 or 1", v);
+        return -1;
+    }
+    if (getenv("FABRIC_ID") || getenv("FABRIC_HOST") || getenv("FABRIC_SUBNETS") ||
+        getenv("FABRIC_LINK_SUBNETS") || getenv("FABRIC_SWITCH") || getenv("FABRIC_MTU"))
+        return 1;
+    logf_("not configured, disabled");
+    return 0;
 }
 
 static int configure(void)
@@ -851,6 +872,9 @@ int main(void)
         logf_("the /31 placement differs from kindling-spark-os's");
         return 1;
     }
+    int on = enabled();
+    if (on <= 0)
+        return on < 0 ? 2 : 0;
     if (configure())
         return 2;
     ctl = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
