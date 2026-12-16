@@ -129,11 +129,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release download "${GITHUB_REF_NAME}" --pattern OCI-DIGESTS --output - | diff - _out/OCI-DIGESTS
-          else
-            make release TAG="${GITHUB_REF_NAME}"
-          fi
+          for attempt in 1 2 3; do
+            if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+              gh release download "${GITHUB_REF_NAME}" --pattern OCI-DIGESTS --output - | diff - _out/OCI-DIGESTS
+              exit 0
+            fi
+            if make release TAG="${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            if [ "${attempt}" -eq 3 ]; then
+              exit 1
+            fi
+            sleep $((attempt * 15))
+          done
 
   publish:
     needs: assemble

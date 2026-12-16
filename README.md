@@ -11,9 +11,10 @@ signing checks remain enabled.
 `.13` rebases `.12` on Talos v1.14.8: Linux 6.18.65 → 6.18.67, and Talos's kernel
 patches and config move from pkgs `a1a4897` to `192ef25` (six backported libceph and
 virtio GSO patches dropped as upstreamed into 6.18.67; `ACPI_FFH`,
-`ARM64_ERRATUM_2738461`, and `ARM64_WORKAROUND_BROKEN_AMU_CORECNT` enabled). NVIDIA,
-GDS, the toolkit pin, and the extension sources are unchanged; Talos v1.14.8's own
-NVIDIA extensions stay at 580.196.07.
+`ARM64_ERRATUM_2738461`, and `ARM64_WORKAROUND_BROKEN_AMU_CORECNT` enabled), and
+updates `sparkos-fabric` to exit 0 when unconfigured instead of blocking Talos boot.
+NVIDIA, GDS, the toolkit pin, and the other extension sources are unchanged; Talos
+v1.14.8's own NVIDIA extensions stay at 580.196.07.
 
 `.12` rebased `.11` on Talos v1.14.7: Linux 6.18.58 → 6.18.65, and Talos's kernel
 patches and config moved from pkgs `f4bda77` to `a1a4897` (two virtio UDP-tunnel GSO
