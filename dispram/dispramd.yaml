@@ -22,7 +22,7 @@ container:
         - rbind
         - rw
 depends:
-  # nvidia-container-toolkit-lts starts this service once the driver is bound and
+  # nvidia-container-toolkit-production starts this service once the driver is bound and
   # its device nodes exist.
   - service: ext-nvidia-persistenced
 restart: always

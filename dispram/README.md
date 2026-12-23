@@ -22,7 +22,7 @@ Talos extension service from the `dispram` system extension.
 
 `dispramd.c` compiles against the
 [open-gpu-kernel-modules](https://github.com/NVIDIA/open-gpu-kernel-modules) headers at
-the driver release in `docker-bake.hcl` (`NVIDIA_VERSION`), and runs when
+the driver release in the `Makefile` (`NVIDIA_VERSION`), and runs when
 `/proc/driver/nvidia/version` reports that release.
 
 ## Protocol

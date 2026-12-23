@@ -1,7 +1,7 @@
 version: v1alpha1
 metadata:
   name: sparkos-fabric
-  version: "v1.14.8-dgx1022.13"
+  version: "@VERSION@"
   author: talos-dgx-kernel
   description: |
     sparkos-fabric gives the ConnectX ports fabric addresses from what each cable reaches, found by LLDP. On only with an ExtensionServiceConfig named sparkos-fabric.

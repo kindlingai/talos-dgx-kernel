@@ -1,0 +1,25 @@
+diff --git a/hack/modules-arm64.txt b/hack/modules-arm64.txt
+index 6c6b3a1..54246fc 100644
+--- a/hack/modules-arm64.txt
++++ b/hack/modules-arm64.txt
+@@ -222,7 +222,6 @@ kernel/drivers/net/phy/mscc/mscc.ko
+ kernel/drivers/net/phy/sfp.ko
+ kernel/drivers/net/usb/r8152.ko
+ kernel/drivers/net/virtio_net.ko
+-kernel/drivers/net/vmxnet3/vmxnet3.ko
+ kernel/drivers/net/vrf.ko
+ kernel/drivers/net/xen-netfront.ko
+ kernel/drivers/nvme/common/nvme-auth.ko
+diff --git a/pkg/machinery/constants/constants.go b/pkg/machinery/constants/constants.go
+index b4a8fc7..daa1220 100644
+--- a/pkg/machinery/constants/constants.go
++++ b/pkg/machinery/constants/constants.go
+@@ -26,7 +26,7 @@ const (
+ 
+ const (
+ 	// DefaultKernelVersion is the default Linux kernel version.
+-	DefaultKernelVersion = "7.3.10-talos"
++	DefaultKernelVersion = "7.3.10-talos-64k"
+ 
+ 	// KernelParamConfig is the kernel parameter name for specifying the URL.
+ 	// to the config.
