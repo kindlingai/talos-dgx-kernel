@@ -13,6 +13,8 @@ This is Sidero's own source and build. If you want 4 KiB pages, use a stock Talo
 | `vmxnet3` (VMware network card) dropped, it does not support 64 KiB pages | `patches/talos.patch` |
 | Three fixes to the open NVIDIA driver, all for 64 KiB kernels | `patches/nvidia/` |
 | Kernel arguments `arm64.nobti` and `pci=pcie_bus_safe` | `Makefile` |
+| [dispram](dispram/README.md) service: lends the 2 GB reserved for the display to CUDA programs | `dispram/` |
+| [sparkos-fabric](fabric/README.md) service: addresses the ConnectX ports by what each cable reaches; off until configured | `fabric/` |
 
 The driver fixes:
 
@@ -49,6 +51,7 @@ talosctl upgrade -n <node> --image ghcr.io/kindlingai/talos-dgx-kernel/installer
 ## Update
 
 1. Set `TALOS_VERSION` and the three `_REF` commits in the `Makefile`. `PKGS_REF` is the commit in that Talos
-   release's `PKGS` variable. Update `TOOLKIT` to the matching driver version.
+   release's `PKGS` variable. Set `NVIDIA_VERSION` to the driver that commit builds, and update the `TOOLKIT`
+   digest and the driver checksum in the `Dockerfile` to match.
 2. Set the new kernel version in `patches/talos.patch`.
 3. Run `make`. It stops if a patch no longer applies.
