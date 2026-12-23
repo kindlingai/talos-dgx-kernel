@@ -1,0 +1,31 @@
+diff --git a/kernel/build/pkg.yaml b/kernel/build/pkg.yaml
+index 40f25d5..e17f782 100644
+--- a/kernel/build/pkg.yaml
++++ b/kernel/build/pkg.yaml
+@@ -19,6 +19,11 @@ steps:
+           patch -p1 < $patch || (echo "Failed to apply patch $patch" && exit 1)
+           echo "Applied patch $patch"
+         done
++      - |
++        cd /src
++        cat /pkg/64k.config >> .config
++        make olddefconfig
++        grep -x 'CONFIG_ARM64_64K_PAGES=y' .config
+     build:
+       {{ if .BUILD_ARG_KERNEL_TARGET }}
+       - |
+diff --git a/nvidia-open-gpu-kernel-modules/production/pkg.yaml b/nvidia-open-gpu-kernel-modules/production/pkg.yaml
+index bd17730..bfd63db 100644
+--- a/nvidia-open-gpu-kernel-modules/production/pkg.yaml
++++ b/nvidia-open-gpu-kernel-modules/production/pkg.yaml
+@@ -33,6 +33,10 @@ steps:
+       - |
+         mkdir -p /nvidia-driver
+         tar xf nvidia.tar.xz -C /nvidia-driver --strip-components=1
++
++        for patch in /pkg/patches/*.patch; do
++          patch -d /nvidia-driver -p1 --fuzz=0 < "$patch" || exit 1
++        done
+       - |
+         mkdir -p /gdrcopy
+         tar xf gdrcopy.tar.gz -C /gdrcopy --strip-components=1

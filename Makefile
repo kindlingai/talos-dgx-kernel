@@ -1,166 +1,57 @@
-# Build every supported dgx1022.13 installer sequentially; Linux is built once per page size.
-SHELL := /bin/bash
-.DEFAULT_GOAL := all
-.NOTPARALLEL:
+# Builds Sidero's Talos from source with 64 KiB pages and a patched NVIDIA driver.
+# Everything not in 64k.config or patches/ is upstream, at the commits below.
 
-TALOS_VERSION     := v1.14.8
-TALOS_COMMIT      := e3d06c54ff647f9d532478881b710e6d02f25853
-TALOS_REPOSITORY  := https://github.com/siderolabs/talos.git
-SOURCE_DATE_EPOCH := 1796810902
-TAG               := v1.14.8-dgx1022.13
-ifneq ($(TAG),v1.14.8-dgx1022.13)
-$(error This branch only publishes TAG=v1.14.8-dgx1022.13)
-endif
-VARIANTS          := proprietary-4k open-4k open-64k
-VARIANT           ?= open-64k
-ifeq ($(filter $(VARIANT),$(VARIANTS)),)
-$(error Unsupported VARIANT=$(VARIANT); choose $(VARIANTS))
-endif
-DRIVER_FLAVOR     := $(firstword $(subst -, ,$(VARIANT)))
-KERNEL_PAGE_SIZE  := $(lastword $(subst -, ,$(VARIANT)))
-KERNEL_RELEASE    := 6.18.67-talos-dgx1022.13-$(KERNEL_PAGE_SIZE)
-KERNEL_CONFIG     := kernel/config-$(KERNEL_PAGE_SIZE)
-ifneq ($(DRIVER_FLAVOR)-$(KERNEL_PAGE_SIZE),$(VARIANT))
-$(error DRIVER_FLAVOR/KERNEL_PAGE_SIZE contradict VARIANT)
-endif
-ifneq ($(KERNEL_RELEASE),6.18.67-talos-dgx1022.13-$(KERNEL_PAGE_SIZE))
-$(error KERNEL_RELEASE contradicts page geometry)
-endif
-ifneq ($(KERNEL_CONFIG),kernel/config-$(KERNEL_PAGE_SIZE))
-$(error KERNEL_CONFIG contradicts page geometry)
-endif
-KBUILD_BUILD_VERSION := $(shell python3 scripts/kernel-fingerprint.py $(KERNEL_CONFIG))
+TALOS_VERSION := v1.15.0
+TALOS_REF := b56a020b643a687ead2080f28d8eceaf88e34185
+EXTENSIONS_REF := 809d6472bb31cc8e1aea7750ba3bdab932c44f36
+# The siderolabs/pkgs commit TALOS_VERSION is built from (PKGS in its Makefile).
+PKGS_REF := 5d965caf48f547123b3fa4932cd29be6f9aae35b
+TOOLKIT := ghcr.io/siderolabs/nvidia-container-toolkit-production:595.112.13@sha256:ca7a5bd23ec5aa965ef4ca616043fa9fa0821c7daa7136a600227a6f89964e50
 
-IMAGE       ?= ghcr.io/kindlingai/talos-dgx-kernel/installer
-SIGNING_KEY ?= $(CURDIR)/keys/module-signing.pem
-PROGRESS    ?= auto
-BUILDER     ?= talos-dgx-kernel
-REQUIRE_EXISTING_BUILDER ?= false
-MODULE_SIGNING_CERT_SHA256 = $(shell bash scripts/signing-key-id.sh "$(SIGNING_KEY)" 2>/dev/null)
-BUILDKIT_IMAGE := moby/buildkit:v0.33.1@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
+# Registry the build steps hand images to each other through. Nothing in it is released.
+LOCAL_REGISTRY ?= 127.0.0.1:5005
 
-OUT       := $(CURDIR)/_out
-TALOS_SRC := $(CURDIR)/.work/talos-$(KERNEL_PAGE_SIZE)
-ifneq ($(TALOS_SRC),$(CURDIR)/.work/talos-$(KERNEL_PAGE_SIZE))
-$(error Refusing to replace a Talos source directory outside the page-specific .work path)
-endif
-IMAGER    := talos-dgx-kernel/imager:$(TALOS_VERSION)-$(KERNEL_PAGE_SIZE)
-VARIANT_OUT := $(OUT)/variants/$(VARIANT)
+IMAGES := $(LOCAL_REGISTRY)/siderolabs
+TAG := $(TALOS_VERSION)-64k
+UPSTREAM := PLATFORM=linux/arm64 PROGRESS=plain PUSH=true
+DRIVER := nvidia-open-gpu-kernel-modules-production
 
-export TALOS_VERSION TALOS_COMMIT KERNEL_RELEASE KERNEL_CONFIG KERNEL_PAGE_SIZE DRIVER_FLAVOR VARIANT TAG
-export KBUILD_BUILD_VERSION SOURCE_DATE_EPOCH SIGNING_KEY OUT TALOS_SRC MODULE_SIGNING_CERT_SHA256
+checkout = git init -q .work/$(1) \
+	&& git -C .work/$(1) fetch -q --depth 1 https://github.com/siderolabs/$(1) $(2) \
+	&& git -C .work/$(1) checkout -qf $(2) \
+	&& git -C .work/$(1) clean -qfdx
 
-BAKE := docker buildx bake --builder $(BUILDER) --progress $(PROGRESS) --allow fs.read=$(SIGNING_KEY)
-IMAGER_RUN := docker run --rm -i --env SOURCE_DATE_EPOCH \
-	--volume $(OUT)/oci:/oci:ro --volume $(VARIANT_OUT):/out $(IMAGER) - --output /out
+.PHONY: installer sources clean
 
-.PHONY: all page finalize variant package builder signing-key check-signing-key kernel dispram toolkit fabric talos-source talos installer iso push release test cache-usage print-variant verify
+installer: sources
+	$(MAKE) -C .work/pkgs kernel $(DRIVER)-pkg $(UPSTREAM) REGISTRY=$(LOCAL_REGISTRY) TAG=$(TAG)
+	$(MAKE) -C .work/extensions docker-$(DRIVER) $(UPSTREAM) TARGET_ARGS="--tag=$(IMAGES)/$(DRIVER):$(TAG) --push" \
+		PKGS_PREFIX=$(IMAGES) PKGS=$(TAG) ABBREV_TAG=$(TAG)
+	$(MAKE) -C .work/talos installer-base imager $(UPSTREAM) INSTALLER_ARCH=arm64 PKG_KERNEL=$(IMAGES)/kernel:$(TAG) \
+		REGISTRY=ghcr.io IMAGE_REGISTRY=$(LOCAL_REGISTRY) TAG=$(TALOS_VERSION) SHA=$(shell echo $(TALOS_REF) | cut -c1-8)
+	docker run --rm --pull always --network host -v $(CURDIR)/_out:/out $(IMAGES)/imager:$(TALOS_VERSION) installer --arch arm64 \
+		--base-installer-image $(IMAGES)/installer-base:$(TALOS_VERSION) \
+		--system-extension-image $(IMAGES)/$(DRIVER):$(TAG) \
+		--system-extension-image $(TOOLKIT) \
+		--extra-kernel-arg arm64.nobti \
+		--extra-kernel-arg pci=pcie_bus_safe
 
-# Intentionally ordered even under make -j: no dual 16-worker Linux compiles.
-all:
-	$(MAKE) page PAGE=4k
-	$(MAKE) page PAGE=64k
-	$(MAKE) finalize
+sources: .work/module_signing_key.pem
+	$(call checkout,pkgs,$(PKGS_REF))
+	$(call checkout,extensions,$(EXTENSIONS_REF))
+	$(call checkout,talos,$(TALOS_REF))
+	git -C .work/pkgs apply $(CURDIR)/patches/pkgs.patch
+	git -C .work/talos apply $(CURDIR)/patches/talos.patch
+	cp 64k.config .work/pkgs/kernel/build/
+	cp $< .work/pkgs/kernel/build/certs/
+	cp -r patches/nvidia .work/pkgs/nvidia-open-gpu-kernel-modules/production/patches
 
-# Every variant of one page size. CI builds each page size on its own runner.
-page:
-	@case "$(PAGE)" in 4k|64k) ;; *) echo "Unsupported PAGE=$(PAGE); choose 4k or 64k" >&2; exit 1;; esac
-	$(MAKE) dispram
-	$(MAKE) toolkit
-	$(MAKE) fabric
-	$(MAKE) talos VARIANT=open-$(PAGE)
-	for variant in $(filter %-$(PAGE),$(VARIANTS)); do $(MAKE) package VARIANT=$$variant || exit; done
+# Talos only loads modules signed with its kernel's key. Upstream generates that key inside the
+# kernel build, so a cache eviction between the kernel and driver builds would give them different keys.
+.work/module_signing_key.pem:
+	mkdir -p .work
+	openssl req -new -x509 -nodes -newkey rsa:4096 -sha512 -days 36500 -subj "/CN=talos-dgx-kernel build key" -keyout $@.tmp -out $@.crt
+	cat $@.crt >> $@.tmp && rm $@.crt && mv $@.tmp $@
 
-# Needs the packaged outputs of both page sizes in OUT.
-finalize:
-	python3 scripts/artifacts.py finalize $(OUT)
-	$(MAKE) verify
-
-# Optional bounded single-variant build. `make` remains the full release matrix.
-variant: dispram toolkit fabric talos
-	$(MAKE) package VARIANT=$(VARIANT)
-
-builder:
-	@if ! docker buildx inspect $(BUILDER) >/dev/null 2>&1; then \
-		test "$(REQUIRE_EXISTING_BUILDER)" != true || { echo "Required persisted builder missing: $(BUILDER)" >&2; exit 1; }; \
-		docker buildx create --name $(BUILDER) --driver docker-container --driver-opt image=$(BUILDKIT_IMAGE); \
-	fi
-	docker buildx inspect $(BUILDER)
-
-signing-key: $(SIGNING_KEY)
-$(SIGNING_KEY):
-	mkdir -p $(@D)
-	umask 077 && openssl req -new -nodes -utf8 -sha512 -days 36500 -batch -x509 \
-		-config kernel/x509.genkey -outform PEM -out $@ -keyout $@
-
-check-signing-key:
-	@test -f "$(SIGNING_KEY)" || { echo "Provide the existing module signing key with SIGNING_KEY" >&2; exit 1; }
-	@test -n "$(MODULE_SIGNING_CERT_SHA256)" || { echo "Invalid signing key/certificate" >&2; exit 1; }
-
-kernel: check-signing-key builder
-	$(BAKE) kernel
-
-dispram: builder
-	$(BAKE) dispram-extension
-
-toolkit: builder
-	$(BAKE) toolkit-extension
-
-fabric: builder
-	$(BAKE) fabric-extension
-
-talos-source: $(TALOS_SRC)/.git/talos-dgx-kernel-$(TALOS_COMMIT)-$(KERNEL_RELEASE)
-$(TALOS_SRC)/.git/talos-dgx-kernel-$(TALOS_COMMIT)-$(KERNEL_RELEASE): scripts/prepare-talos.py
-	rm -rf $(TALOS_SRC)
-	git init -q $(TALOS_SRC)
-	git -C $(TALOS_SRC) fetch -q --depth=1 $(TALOS_REPOSITORY) $(TALOS_COMMIT)
-	git -C $(TALOS_SRC) -c advice.detachedHead=false checkout -q FETCH_HEAD
-	python3 scripts/prepare-talos.py $(TALOS_SRC) $(KERNEL_RELEASE) $(KERNEL_PAGE_SIZE)
-	touch $@
-
-talos: kernel talos-source
-	$(BAKE) talos
-	python3 scripts/artifacts.py shared $(OUT) $(VARIANT)
-
-# Internal packaging stage: reject missing/stale shared kernel and Talos exports.
-package: check-signing-key builder
-	python3 scripts/artifacts.py check-shared $(OUT) $(VARIANT)
-	$(BAKE) nvidia-extension
-	$(MAKE) installer iso VARIANT=$(VARIANT)
-	python3 scripts/artifacts.py variant $(OUT) $(VARIANT)
-
-installer:
-	mkdir -p $(VARIANT_OUT)
-	python3 scripts/render-profile.py installer $(VARIANT) > $(VARIANT_OUT)/installer.yaml
-	rm -f $(VARIANT_OUT)/installer-arm64.tar
-	$(IMAGER_RUN) < $(VARIANT_OUT)/installer.yaml
-	mv $(VARIANT_OUT)/installer-arm64.tar $(OUT)/installer-arm64-$(VARIANT).tar
-
-iso:
-	mkdir -p $(VARIANT_OUT)
-	python3 scripts/render-profile.py iso $(VARIANT) > $(VARIANT_OUT)/iso.yaml
-	rm -f $(VARIANT_OUT)/metal-arm64.iso
-	$(IMAGER_RUN) < $(VARIANT_OUT)/iso.yaml
-	mv $(VARIANT_OUT)/metal-arm64.iso $(OUT)/metal-arm64-$(VARIANT).iso
-
-verify:
-	python3 scripts/artifacts.py verify $(OUT)
-
-push: verify
-	python3 scripts/publish-installers.py $(OUT) $(IMAGE) $(TAG)
-
-# Existing releases are never overwritten. CI compares OCI-DIGESTS on a rerun.
-release: verify
-	python3 scripts/artifacts.py notes $(OUT) > $(OUT)/release.md
-	gh release create $(TAG) --verify-tag --title $(TAG) --notes-file $(OUT)/release.md \
-		$(foreach v,$(VARIANTS),$(OUT)/installer-arm64-$(v).tar $(OUT)/metal-arm64-$(v).iso) \
-		$(OUT)/SHA256SUMS $(OUT)/OCI-DIGESTS $(OUT)/VARIANTS.json
-
-test:
-	python3 -m unittest discover -s tests -v
-
-cache-usage:
-	docker buildx du --builder $(BUILDER)
-
-print-variant:
-	@printf '%s\n' '$(VARIANT)' '$(KERNEL_RELEASE)' '$(KBUILD_BUILD_VERSION)' '$(KERNEL_CONFIG)' '$(TALOS_SRC)' '$(IMAGER)' '$(TAG)'
+clean:
+	rm -rf .work _out

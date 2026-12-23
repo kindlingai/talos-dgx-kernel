@@ -1,10 +1,4 @@
 /.work/
 /_out/
-/keys/
-*.key
 *.pem
-.env
-.env.*
 .DS_Store
-__pycache__/
-*.pyc
