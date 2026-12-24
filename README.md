@@ -45,8 +45,11 @@ Push a tag such as `v1.15.0-64k.1`. CI builds the installer and pushes it to
 `ghcr.io/kindlingai/talos-dgx-kernel/installer:<tag>`. Then, per node:
 
 ```sh
-talosctl upgrade -n <node> --image ghcr.io/kindlingai/talos-dgx-kernel/installer:<tag>
+talosctl upgrade -n <node> --reboot-mode powercycle --image ghcr.io/kindlingai/talos-dgx-kernel/installer:<tag>
 ```
+
+Keep `--reboot-mode powercycle` when the NVIDIA driver version changes. Talos otherwise restarts without a full power
+cycle, which can leave the GPU unusable (CUDA error 999, `NV_ERR_RESET_REQUIRED` in the kernel log).
 
 ## Update
 
