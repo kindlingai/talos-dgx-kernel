@@ -10,6 +10,7 @@ This is Sidero's own source and build. If you want 4 KiB pages, use a stock Talo
 | Change | Where |
 | --- | --- |
 | 64 KiB pages, kernel release `7.3.10-talos-64k` | `64k.config` |
+| `CONFIG_ACPI_TAD` disabled so `acpi-tad` does not steal `rtc0` from `rtc-efi` (GB10's `_SB.RTC` uses an unsupported FFH offset `0x04` and triggers a per-second `sync_hw_clock` error flood) | `64k.config` |
 | `vmxnet3` (VMware network card) dropped, it does not support 64 KiB pages | `patches/talos.patch` |
 | Three fixes to the open NVIDIA driver, all for 64 KiB kernels | `patches/nvidia/` |
 | Kernel arguments `arm64.nobti` and `pci=pcie_bus_safe` | `Makefile` |
